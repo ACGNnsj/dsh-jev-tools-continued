@@ -11,7 +11,8 @@ This project is pre-1.0: a minor version may contain a breaking change, and the
 
 | Version | Date | State | Summary |
 |---|---|---|---|
-| `0.2.0` | 2026-11-19 | **unreleased** | The network exit is switchable (`proxy`), and several keys can be configured with a switch once one is spent. |
+| `0.2.1` | 2026-11-23 | **unreleased** | Failed judgments record the HTTP status, attempt count and redacted detail in the ledger. |
+| `0.2.0` | 2026-11-19 | **published** | The network exit is switchable (`proxy`), and several keys can be configured with a switch once one is spent. |
 | `0.1.13` | 2026-09-30 | **published** | The plugin icon: a checklist that becomes a decision path. |
 | `0.1.12` | 2026-09-30 | **published** | The settings card finally reads and writes its own settings: mount row id, `.volatile()` markers, the `configForms` seam, and idempotent resolution, fixed together. |
 | `0.1.11` | 2026-09-30 | **published** | The judgment endpoint and model are finally editable in the configuration card: both settings have existed since 0.1.6, and the card had never drawn them. |
@@ -28,6 +29,16 @@ This project is pre-1.0: a minor version may contain a breaking change, and the
 | `0.1.0` | 2026-09-20 | **published** | The first release, containing everything described below. |
 
 Published on npm: `npm i dsh-jev-tools`. It can also be installed from the repository checkout.
+
+## [0.2.1] — 2026-11-23
+
+### Added
+
+- **Failed judgments leave diagnosable facts in the ledger.** A `server` / `network` skip used to record
+  only its reason and latency, which cannot tell a regional 403 from a 5xx or a proxy timeout. `JevError` now
+  keeps the HTTP status and final attempt, and the ledger gains optional `errorStatus`, `errorAttempts` and
+  `errorDetail` fields (Bearer credentials redacted, detail capped at 400 characters), recorded through one
+  shared `failureDetails` helper on the prune, screen and suggest paths. Old records still read unchanged.
 
 ## [0.2.0] — 2026-11-19
 

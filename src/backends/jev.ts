@@ -39,12 +39,18 @@ export class JevError extends Error {
   readonly problem: JevProblem
   /** Present for `invalid-request`: which questions were unsendable and why. */
   readonly violations?: readonly Violation[]
+  /** HTTP status when the server answered with an error, if it answered at all. */
+  readonly status?: number
+  /** Which attempt produced this final failure, retries included. */
+  readonly attempt?: number
 
-  constructor (problem: JevProblem, message: string, violations?: readonly Violation[]) {
+  constructor (problem: JevProblem, message: string, violations?: readonly Violation[], status?: number, attempt?: number) {
     super(message)
     this.name = 'JevError'
     this.problem = problem
     if (violations !== undefined) this.violations = violations
+    if (status !== undefined) this.status = status
+    if (attempt !== undefined) this.attempt = attempt
   }
 }
 
@@ -156,7 +162,7 @@ export function createJevBackend (options: JevBackendOptions): DecisionBackend {
       }, deps)
 
       if (outcome.kind === 'error') {
-        throw new JevError(PROBLEM_MAP[outcome.problem], outcome.message)
+        throw new JevError(PROBLEM_MAP[outcome.problem], outcome.message, undefined, outcome.status, outcome.attempt)
       }
 
       const body = outcome.body

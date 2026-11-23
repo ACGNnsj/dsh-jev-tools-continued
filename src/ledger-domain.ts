@@ -191,6 +191,9 @@ export function judgmentSchema (): RecordSchema<JudgmentRecord> {
     { key: 'inputTokens', kind: 'number', optional: true },
     { key: 'outcome', kind: 'enum', values: OUTCOMES },
     { key: 'skip', kind: 'string', optional: true },
+    { key: 'errorStatus', kind: 'number', optional: true },
+    { key: 'errorAttempts', kind: 'number', optional: true },
+    { key: 'errorDetail', kind: 'string', optional: true },
     { key: 'originalTokens', kind: 'number', optional: true },
     { key: 'baselineKeptTokens', kind: 'number', optional: true },
     // A free string rather than an enum of today's reasons, for the same reason

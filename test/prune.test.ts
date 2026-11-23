@@ -212,24 +212,29 @@ test('a 401 is reported as a session notice, not only as a ledger line', async (
   const cache = createContextCache()
   cache.remember('agent-1', 'do the thing')
   const notices = createDegradeNotices()
+  const ledger = createMemoryLedger()
   const listener = createPruneListener({
     settings: () => SETTINGS,
     keys: createKeyPool(() => KEYED, () => ['TYPESAFE_API_KEY']),
     backendFor: () => ({
       id: 'fake',
-      judge: async () => { throw new JevError('unauthorized', 'HTTP 401') },
+      judge: async () => { throw new JevError('unauthorized', 'HTTP 401', undefined, 401, 1) },
     }),
     pruner: () => undefined,
     cache,
     budget: createBudget(3, 200),
     memo: createMemo(),
-    ledger: createMemoryLedger(),
+    ledger,
     notices,
     now: () => 1_000,
     newMessageId: () => 'n',
   })
   await listener(EXEC, { isError: false, content: [{ type: 'text', text: payload(30) }] }, accept)
   assert.equal(notices.take('agent-1'), 'unauthorized')
+  const entry = ledger.entries().at(-1)
+  assert.equal(entry?.errorStatus, 401)
+  assert.equal(entry?.errorAttempts, 1)
+  assert.equal(entry?.errorDetail, 'HTTP 401')
 })
 
 test('without a known task relevance is undecidable, so nothing is sent', async () => {

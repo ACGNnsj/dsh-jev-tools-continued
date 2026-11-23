@@ -71,6 +71,12 @@ export interface JudgmentRecord {
   readonly inputTokens?: number
   readonly outcome: 'judged' | 'skipped'
   readonly skip?: SkipReason
+  /** HTTP status of the failed request, when the server answered with one. */
+  readonly errorStatus?: number
+  /** Which attempt the final failure was, retries included. */
+  readonly errorAttempts?: number
+  /** The failure's own message, credentials redacted and length-bounded. */
+  readonly errorDetail?: string
 
   // ── prune measurements ────────────────────────────────────────────────────
   /** Estimated tokens of the payload as it arrived. */

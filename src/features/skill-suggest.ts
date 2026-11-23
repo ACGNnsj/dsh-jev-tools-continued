@@ -35,7 +35,7 @@
  */
 
 import { JevError } from '../backends/jev.js'
-import { reasonFromFailure, type SkipReason } from '../degrade.js'
+import { failureDetails, reasonFromFailure, type SkipReason } from '../degrade.js'
 import { detectLang, t } from '../i18n.js'
 import type { DecisionBackend, JudgmentRequest } from '../backends/types.js'
 import type { JevSettings } from '../config.js'
@@ -287,6 +287,7 @@ export function createSkillSuggestListener (deps: SkillSuggestDeps): PreStepList
       deps.ledger.record({
         ts: deps.now(), agentId, feature: 'suggest', backendId: 'jev', model: '',
         latencyMs: deps.now() - started, outcome: 'skipped', skip: reason,
+        ...failureDetails(error),
       })
       return downstream
     }

@@ -33,7 +33,7 @@
 import { JevError } from '../backends/jev.js'
 import { MAX_STATE_PLUS_QUESTION } from '../request.js'
 import { estimateTokens } from '../tokens.js'
-import { reasonFromFailure, type SkipReason } from '../degrade.js'
+import { failureDetails, reasonFromFailure, type SkipReason } from '../degrade.js'
 import type { DegradeNotices } from '../notify.js'
 import { detectLang, t, type Lang } from '../i18n.js'
 import {
@@ -383,7 +383,7 @@ export function createPruneListener (deps: PruneDeps): PostToolListener {
      */
     const skip = (
       reason: SkipReason,
-      extra: Partial<{ originalTokens: number }> = {},
+      extra: Partial<{ originalTokens: number, errorStatus: number, errorAttempts: number, errorDetail: string }> = {},
       feature: LedgerFeature = 'prune'
     ): PostToolDecision => {
       // Reported before the record: a structural failure is worth a session
@@ -442,7 +442,7 @@ export function createPruneListener (deps: PruneDeps): PostToolListener {
         }, exec.signal)
       } catch (error) {
         const problem = error instanceof JevError ? error.problem : undefined
-        return skip(reasonFromFailure(problem), { originalTokens }, 'screen')
+        return skip(reasonFromFailure(problem), { originalTokens, ...failureDetails(error) }, 'screen')
       }
 
       const read = readInjection(screened.answers[INJECTION_ID], screenConfig.threshold)
@@ -531,7 +531,7 @@ export function createPruneListener (deps: PruneDeps): PostToolListener {
       judged = await deps.backendFor(sessionKey, model, agentId).judge(request, exec.signal)
     } catch (error) {
       const problem = error instanceof JevError ? error.problem : undefined
-      return skip(reasonFromFailure(problem), { originalTokens })
+      return skip(reasonFromFailure(problem), { originalTokens, ...failureDetails(error) })
     }
 
     // Every chunk's answer must be readable, and this is the one place that can

@@ -69,3 +69,33 @@ export function reasonFromFailure (problem: string | undefined): SkipReason {
   const candidate = `skip.${problem}` as MessageKey
   return MESSAGE_KEYS.includes(candidate) ? (problem as SkipReason) : 'unknown'
 }
+
+/** The transport facts a skipped judgment keeps for later diagnosis. */
+export interface FailureDetails {
+  readonly errorStatus?: number
+  readonly errorAttempts?: number
+  readonly errorDetail?: string
+}
+
+/**
+ * Extract why a judgment failed, for the ledger.
+ *
+ * The skip reason alone cannot distinguish a regional 403 from a proxy timeout,
+ * which is exactly the question a run of `server` skips raises. The HTTP layer
+ * already carries the status and the attempt count, so this reads them off any
+ * error that has them rather than only off one backend's error class.
+ *
+ * @param error - the thrown failure.
+ * @returns the optional record fields, empty for a non-Error throw.
+ */
+export function failureDetails (error: unknown): FailureDetails {
+  if (!(error instanceof Error)) return {}
+  const status = 'status' in error && typeof error.status === 'number' ? error.status : undefined
+  const attempt = 'attempt' in error && typeof error.attempt === 'number' ? error.attempt : undefined
+  return {
+    ...(status === undefined ? {} : { errorStatus: status }),
+    ...(attempt === undefined ? {} : { errorAttempts: attempt }),
+    // A server can echo a request back in its error body; never persist a key.
+    errorDetail: error.message.replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').slice(0, 400),
+  }
+}
