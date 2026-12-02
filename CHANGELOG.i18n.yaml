@@ -9,5 +9,5 @@
 #
 # That test recomputes these hashes with `node:crypto` and also checks that the two
 # sides keep the same structure.
-CHANGELOG.md: 6ddaa4466ebf770dc4a0e14037e440839e99d887
-CHANGELOG.en.md: 71aba4b9de0b0b7a1f3e884412aa7998db009908
+CHANGELOG.md: b961b00838de9148a53313c8efa76830a13dcb99
+CHANGELOG.en.md: 54028ffd52ee6a559871d9bca1596459e16b3b9b
