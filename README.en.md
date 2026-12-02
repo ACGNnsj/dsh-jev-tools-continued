@@ -7,10 +7,10 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/dsh-jev-tools"><img src="https://img.shields.io/npm/v/dsh-jev-tools?style=flat-square&label=npm&color=cb3837" alt="npm version" /></a>
-  <a href="https://www.npmjs.com/package/dsh-jev-tools"><img src="https://img.shields.io/npm/dm/dsh-jev-tools?style=flat-square&label=downloads&color=cb3837" alt="npm downloads" /></a>
-  <a href="https://github.com/HorusJiang/dsh-jev-tools/actions/workflows/ci.yml"><img src="https://github.com/HorusJiang/dsh-jev-tools/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
-  <a href="https://github.com/HorusJiang/dsh-jev-tools/blob/main/package.json"><img src="https://img.shields.io/node/v/dsh-jev-tools?style=flat-square" alt="node engine" /></a>
+  <a href="https://www.npmjs.com/package/dsh-jev-tools-continued"><img src="https://img.shields.io/npm/v/dsh-jev-tools-continued?style=flat-square&label=npm&color=cb3837" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/dsh-jev-tools-continued"><img src="https://img.shields.io/npm/dm/dsh-jev-tools-continued?style=flat-square&label=downloads&color=cb3837" alt="npm downloads" /></a>
+  <a href="https://github.com/ACGNnsj/dsh-jev-tools-continued/actions/workflows/ci.yml"><img src="https://github.com/ACGNnsj/dsh-jev-tools-continued/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
+  <a href="https://github.com/ACGNnsj/dsh-jev-tools-continued/blob/main/package.json"><img src="https://img.shields.io/node/v/dsh-jev-tools-continued?style=flat-square" alt="node engine" /></a>
   <a href="https://awesome-dsh-plugin.com"><img src="https://img.shields.io/badge/awesome--dsh--plugin-listed-2f6feb?style=flat-square" alt="listed in awesome-dsh-plugin" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="license: MIT" /></a>
 </p>
@@ -67,12 +67,12 @@ The content entered the context as-is — not blocked, not rewritten. Treat it a
 ## Install
 
 ```bash
-dsh plugin --profile web add dsh-jev-tools
+dsh plugin --profile web add dsh-jev-tools-continued
 ```
 
 `--profile` is **required**: everything after it is forwarded verbatim to `pnpm` in that profile's directory. `web` is the profile behind the desktop / web app — use whichever profile you actually run. You can also install from DSH's plugin page by package name or GitHub URL, which installs *and enables* it in one step.
 
-That command **installs the package and registers it as a profile layer**: this package declares `dsh.bundle`, and on that basis the installer writes its name into `dsh.profile.bundles` — the only list DSH's loader reads. So **do not substitute `npm install dsh-jev-tools`**: that only drops the package into `node_modules`, npm knows nothing about `dsh.profile.bundles`, and the package sits on disk while not a byte of the plugin runs.
+That command **installs the package and registers it as a profile layer**: this package declares `dsh.bundle`, and on that basis the installer writes its name into `dsh.profile.bundles` — the only list DSH's loader reads. So **do not substitute `npm install dsh-jev-tools-continued`**: that only drops the package into `node_modules`, npm knows nothing about `dsh.profile.bundles`, and the package sits on disk while not a byte of the plugin runs.
 
 ## Configure the API key
 
@@ -189,7 +189,7 @@ npm run measure -- --ledger      # read the local ledger; reports net savings ov
 - [CHANGELOG.md](CHANGELOG.en.md) — what each version contains, the defaults, and the measurements behind them
 - [docs/s0-trigger-rate.md](docs/s0-trigger-rate.md) — the measurements behind every default threshold (72 real sessions, 4653 tool results)
 - [docs/dev-workflow.md](docs/dev-workflow.md) — traps hit while developing a local bundle
-- [RELEASING.md](https://github.com/HorusJiang/dsh-jev-tools/blob/main/RELEASING.md) — the release process (merge PR → tag → CI staging → 2FA approval → un-draft the Release)
+- [RELEASING.md](https://github.com/ACGNnsj/dsh-jev-tools-continued/blob/main/RELEASING.md) — the release process (merge PR → tag → CI staging → 2FA approval → un-draft the Release)
 
 After changing `lib/` you **must restart `dsh web`**: toggling the plugin off and on does not re-import ESM modules. That holds **only while the profile points at the development directory** — a version-number install is a real copy, so a restart keeps loading the registry one. See [docs/dev-workflow.md](docs/dev-workflow.md) §15 for how to tell which you have.
 
@@ -197,13 +197,13 @@ Pushing to `main` **does not work directly**: `main` is protected (a PR plus the
 
 > ⚠️ **Do not substitute a local `npm publish` for this path.** A directly published version has no provenance, and npm will not let a published version be staged again, so **that version cannot be repaired** — every later push of its tag turns the release run red (a step in the workflow checks for exactly this). The only fix is to ship another version number.
 
-The full process, failure handling and recovery steps are in **[RELEASING.md](https://github.com/HorusJiang/dsh-jev-tools/blob/main/RELEASING.md)**.
+The full process, failure handling and recovery steps are in **[RELEASING.md](https://github.com/ACGNnsj/dsh-jev-tools-continued/blob/main/RELEASING.md)**.
 
 ## Security
 
 With the plugin enabled, **tool output and fetched pages leave the machine** (the destination is whatever `baseUrl` resolves to); with no key configured it is completely inert and makes no request. The key comes from the DSH credentials service or an environment variable, has **no file-based store**, and is never echoed. This points at the document that spells out what goes where, and which failure paths are deliberately fail-open or fail-closed — report a vulnerability through the private channel, not a public issue.
 
-Reporting, the data-boundary table, and in/out of scope: [SECURITY.md](https://github.com/HorusJiang/dsh-jev-tools/blob/main/SECURITY.md)
+Reporting, the data-boundary table, and in/out of scope: [SECURITY.md](https://github.com/ACGNnsj/dsh-jev-tools-continued/blob/main/SECURITY.md)
 
 ## License
 

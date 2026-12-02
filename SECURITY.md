@@ -4,7 +4,7 @@
 
 | Version | Supported |
 |---|---|
-| latest (0.1.x) | ✅ |
+| latest (0.2.x) | ✅ |
 | anything older | ❌ |
 
 This names the release line, not a patch: whatever `package.json` declares is the
@@ -15,7 +15,7 @@ supported one. If the two ever disagree, `package.json` is the source of truth.
 **Please do not open a public issue for a security problem.** Use GitHub's private
 reporting instead:
 
-- [Open a private security advisory](https://github.com/HorusJiang/dsh-jev-tools/security/advisories/new)
+- [Open a private security advisory](https://github.com/ACGNnsj/dsh-jev-tools-continued/security/advisories/new)
 
 Include what you can: the impact, the smallest reproduction you have, and the version
 you saw it on. Acknowledgement is intended within 3 business days, with a fix in the

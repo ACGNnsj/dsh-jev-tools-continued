@@ -7,10 +7,10 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/dsh-jev-tools"><img src="https://img.shields.io/npm/v/dsh-jev-tools?style=flat-square&label=npm&color=cb3837" alt="npm version" /></a>
-  <a href="https://www.npmjs.com/package/dsh-jev-tools"><img src="https://img.shields.io/npm/dm/dsh-jev-tools?style=flat-square&label=downloads&color=cb3837" alt="npm downloads" /></a>
-  <a href="https://github.com/HorusJiang/dsh-jev-tools/actions/workflows/ci.yml"><img src="https://github.com/HorusJiang/dsh-jev-tools/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
-  <a href="https://github.com/HorusJiang/dsh-jev-tools/blob/main/package.json"><img src="https://img.shields.io/node/v/dsh-jev-tools?style=flat-square" alt="node engine" /></a>
+  <a href="https://www.npmjs.com/package/dsh-jev-tools-continued"><img src="https://img.shields.io/npm/v/dsh-jev-tools-continued?style=flat-square&label=npm&color=cb3837" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/dsh-jev-tools-continued"><img src="https://img.shields.io/npm/dm/dsh-jev-tools-continued?style=flat-square&label=downloads&color=cb3837" alt="npm downloads" /></a>
+  <a href="https://github.com/ACGNnsj/dsh-jev-tools-continued/actions/workflows/ci.yml"><img src="https://github.com/ACGNnsj/dsh-jev-tools-continued/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
+  <a href="https://github.com/ACGNnsj/dsh-jev-tools-continued/blob/main/package.json"><img src="https://img.shields.io/node/v/dsh-jev-tools-continued?style=flat-square" alt="node engine" /></a>
   <a href="https://awesome-dsh-plugin.com"><img src="https://img.shields.io/badge/awesome--dsh--plugin-listed-2f6feb?style=flat-square" alt="listed in awesome-dsh-plugin" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="license: MIT" /></a>
 </p>
@@ -67,12 +67,12 @@ Jev 就是这样一个预诊台，只是分诊的对象换成了「这段内容�
 ## 安装
 
 ```bash
-dsh plugin --profile web add dsh-jev-tools
+dsh plugin --profile web add dsh-jev-tools-continued
 ```
 
 `--profile` **必填**：它把其后的参数原样转发给该 profile 目录里的 `pnpm`。`web` 是桌面 / Web 应用所用的 profile，请换成你实际在跑的那个。也可以直接在 DSH 的插件页面里按包名 / GitHub 地址安装——那条路径会**一步完成安装并启用**。
 
-这条命令做的是**装包 + 把它注册成 profile 的一层**：本包的 `package.json` 声明了 `dsh.bundle`，安装器据此把包名写进 `dsh.profile.bundles`，而 DSH 的加载器只解析那个列表。所以**不要用 `npm install dsh-jev-tools` 代替**——那只会把包放进 `node_modules`；npm 不认识 `dsh.profile.bundles` 这个字段，包在磁盘上，插件一个字节都不会运行。
+这条命令做的是**装包 + 把它注册成 profile 的一层**：本包的 `package.json` 声明了 `dsh.bundle`，安装器据此把包名写进 `dsh.profile.bundles`，而 DSH 的加载器只解析那个列表。所以**不要用 `npm install dsh-jev-tools-continued` 代替**——那只会把包放进 `node_modules`；npm 不认识 `dsh.profile.bundles` 这个字段，包在磁盘上，插件一个字节都不会运行。
 
 ## 配置 API key
 
@@ -189,7 +189,7 @@ npm run measure -- --ledger      # 读本机持久化台账，报告相对 DSH �
 - [CHANGELOG.md](CHANGELOG.md) —— 每个版本包含什么、默认值及其实测依据
 - [docs/s0-trigger-rate.md](docs/s0-trigger-rate.md) —— 全部默认阈值的实测依据（72 个真实会话、4653 条真实工具结果）
 - [docs/dev-workflow.md](docs/dev-workflow.md) —— 本地 bundle 开发踩过的坑
-- [RELEASING.md](https://github.com/HorusJiang/dsh-jev-tools/blob/main/RELEASING.md) —— 发版流程（合并 PR → 打 tag → CI staging → 2FA 批准 → 转正草稿 Release）
+- [RELEASING.md](https://github.com/ACGNnsj/dsh-jev-tools-continued/blob/main/RELEASING.md) —— 发版流程（合并 PR → 打 tag → CI staging → 2FA 批准 → 转正草稿 Release）
 
 改了 `lib/` 之后**必须重启 `dsh web`**：关开插件开关不会重新导入 ESM 模块。但这**只在 profile 指向开发目录时成立**——按版本号安装时装的是真实拷贝，重启加载的仍是 registry 那份。判断当前是哪一种，见 [docs/dev-workflow.md](docs/dev-workflow.md) §15。
 
@@ -197,13 +197,13 @@ npm run measure -- --ledger      # 读本机持久化台账，报告相对 DSH �
 
 > ⚠️ **不要用本地 `npm publish` 代替这条路。** 直发的版本没有 provenance，而 npm 不允许已发布版本再次 staging，所以**那个版本无法补救**——之后每次推它的 tag 都会让 release run 变红（工作流里有一步专查这件事）。唯一的修法是换一个版本号重发。
 
-完整流程、失败处理与恢复步骤见 **[RELEASING.md](https://github.com/HorusJiang/dsh-jev-tools/blob/main/RELEASING.md)**。
+完整流程、失败处理与恢复步骤见 **[RELEASING.md](https://github.com/ACGNnsj/dsh-jev-tools-continued/blob/main/RELEASING.md)**。
 
 ## 安全
 
 启用后**工具输出与抓取到的页面会离开本机**（目的地由 `baseUrl` 决定）；未配置 key 时插件完全惰性、不发任何请求。key 走 DSH 凭据服务或环境变量，**没有文件形式的存储**，也从不回显。指向下面这份文档是因为它写清了「什么发到哪里」，以及哪些失败路径是刻意 fail-open / fail-closed 的——报告漏洞请走私密通道，不要开公开 issue。
 
-漏洞报告流程、数据边界表与 in/out of scope：[SECURITY.md](https://github.com/HorusJiang/dsh-jev-tools/blob/main/SECURITY.md)
+漏洞报告流程、数据边界表与 in/out of scope：[SECURITY.md](https://github.com/ACGNnsj/dsh-jev-tools-continued/blob/main/SECURITY.md)
 
 ## License
 
