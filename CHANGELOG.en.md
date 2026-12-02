@@ -11,7 +11,8 @@ This project is pre-1.0: a minor version may contain a breaking change, and the
 
 | Version | Date | State | Summary |
 |---|---|---|---|
-| `0.2.1` | 2026-11-23 | **unreleased** | Failed judgments record the HTTP status, attempt count and redacted detail in the ledger. |
+| `0.2.2` | 2026-12-02 | **published** | Release automation and install commands use the continued package name; supersedes `0.2.1`, which has no provenance. |
+| `0.2.1` | 2026-11-23 | **published, without provenance** | Failed judgments record the HTTP status, attempt count and redacted detail in the ledger. |
 | `0.2.0` | 2026-11-19 | **published** | The network exit is switchable (`proxy`), and several keys can be configured with a switch once one is spent. |
 | `0.1.13` | 2026-09-30 | **published** | The plugin icon: a checklist that becomes a decision path. |
 | `0.1.12` | 2026-09-30 | **published** | The settings card finally reads and writes its own settings: mount row id, `.volatile()` markers, the `configForms` seam, and idempotent resolution, fixed together. |
@@ -28,7 +29,17 @@ This project is pre-1.0: a minor version may contain a breaking change, and the
 | `0.1.1` | 2026-09-21 | **published** | Documentation corrections; the capabilities are the same as `0.1.0`. |
 | `0.1.0` | 2026-09-20 | **published** | The first release, containing everything described below. |
 
-Published on npm: `npm i dsh-jev-tools`. It can also be installed from the repository checkout.
+Published on npm: `npm i dsh-jev-tools-continued`. It can also be installed from the repository checkout.
+
+## [0.2.2] — 2026-12-02
+
+### Fixed
+
+- **The release package name and repository links are now `dsh-jev-tools-continued`.** The release workflow's
+  provenance check and staging commands, and the README install command and npm badges, no longer point at
+  the old `dsh-jev-tools`.
+- **Supersedes `0.2.1`, which was published without provenance.** Runtime code is unchanged; this version goes
+  through the tag, trusted-publishing and 2FA staging-approval path.
 
 ## [0.2.1] — 2026-11-23
 

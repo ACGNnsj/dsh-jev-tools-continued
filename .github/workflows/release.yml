@@ -31,8 +31,8 @@ name: release
 #
 # Package settings -> Trusted publishing -> Add trusted publisher -> GitHub Actions:
 #
-#   organization or user : HorusJiang
-#   repository           : dsh-jev-tools
+#   organization or user : ACGNnsj
+#   repository           : dsh-jev-tools-continued
 #   workflow filename    : release.yml     (filename only, no path)
 #   environment          : (leave empty)
 #   allowed actions      : leave `npm publish` UNCHECKED — staged publishing only
@@ -134,22 +134,22 @@ jobs:
 
           attest() {
             curl -sf -o /dev/null \
-              "https://registry.npmjs.org/-/npm/v1/attestations/dsh-jev-tools@${v}"
+              "https://registry.npmjs.org/-/npm/v1/attestations/dsh-jev-tools-continued@${v}"
           }
 
-          if ! npm view "dsh-jev-tools@${v}" version >/dev/null 2>&1; then
+          if ! npm view "dsh-jev-tools-continued@${v}" version >/dev/null 2>&1; then
             echo "unprovenanced=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::dsh-jev-tools@${v} is not on the registry yet; nothing to compare against"
+            echo "::notice::dsh-jev-tools-continued@${v} is not on the registry yet; nothing to compare against"
             exit 0
           fi
 
           echo "already=true" >> "$GITHUB_OUTPUT"
           if attest; then
             echo "unprovenanced=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::dsh-jev-tools@${v} is public and carries provenance; nothing to stage"
+            echo "::notice::dsh-jev-tools-continued@${v} is public and carries provenance; nothing to stage"
           else
             echo "unprovenanced=true" >> "$GITHUB_OUTPUT"
-            echo "::warning title=dsh-jev-tools@${v} is public WITHOUT provenance::This version did not come through this workflow."
+            echo "::warning title=dsh-jev-tools-continued@${v} is public WITHOUT provenance::This version did not come through this workflow."
           fi
 
       # npm refuses a second staging, so the gate *is* the red run: the only fix for
@@ -161,8 +161,8 @@ jobs:
         run: |
           v="$(node -p "require('./package.json').version")"
           {
-            echo "::error title=dsh-jev-tools@${v} is public without provenance::It did not come through this workflow, and npm will not let a published version be staged again."
-            echo "### \`dsh-jev-tools@${v}\` is public, and unattested"
+            echo "::error title=dsh-jev-tools-continued@${v} is public without provenance::It did not come through this workflow, and npm will not let a published version be staged again."
+            echo "### \`dsh-jev-tools-continued@${v}\` is public, and unattested"
             echo
             echo "This is the case the gate exists to catch: a version reached the registry"
             echo "without passing through \`npm stage publish\`, so it has no provenance and"
@@ -174,7 +174,7 @@ jobs:
             echo "\`\`\`bash"
             echo "# confirm the registry really has no attestation for it (404 = none)"
             echo "curl -s -o /dev/null -w '%{http_code}\n' \"
-            echo "  https://registry.npmjs.org/-/npm/v1/attestations/dsh-jev-tools@${v}"
+            echo "  https://registry.npmjs.org/-/npm/v1/attestations/dsh-jev-tools-continued@${v}"
             echo "\`\`\`"
             echo
             echo "- If this tag is the release: bump to the next patch, re-tag, and let this"
@@ -208,7 +208,7 @@ jobs:
             echo
             echo '```bash'
             echo "# find the <stage-id> (needs npm >= 11.15.0 locally)"
-            echo "npm stage list dsh-jev-tools"
+            echo "npm stage list dsh-jev-tools-continued"
             echo "# prompts for 2FA; npmjs.com -> Staged Packages works too"
             echo "npm stage approve <stage-id>"
             echo "gh release edit ${GITHUB_REF_NAME} --draft=false"

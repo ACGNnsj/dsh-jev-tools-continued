@@ -43,7 +43,7 @@ CI（`ubuntu-latest` + `windows-latest` × node 24，外加一个 node 20 的 ru
 
 ```sh
 git switch main && git pull
-git tag -a v0.2.0 -m "dsh-jev-tools v0.2.0"
+git tag -a v0.2.0 -m "dsh-jev-tools-continued v0.2.0"
 git push origin v0.2.0
 ```
 
@@ -63,7 +63,7 @@ git push origin v0.2.0
 ### 5. 你用 2FA 批准（这一步只能是人）
 
 ```sh
-npm stage list dsh-jev-tools
+npm stage list dsh-jev-tools-continued
 npm stage approve <stage-id>        # 会要 2FA；npmjs.com → Staged Packages 也可以
 ```
 
@@ -143,7 +143,7 @@ tag 推送**满足不了**这个输入（`inputs` 在 tag 触发时为空），�
 **判据只有一条：用全新缓存 + `--prefer-online` 把 tarball 真拉下来**，并与本地构建产物对照 sha1。
 
 ```sh
-npm pack dsh-jev-tools@<version> --cache <新目录> --prefer-online
+npm pack dsh-jev-tools-continued@<version> --cache <新目录> --prefer-online
 ```
 
 `npmjs.com` 上的 `Published`、`npm view`、完整 packument——**都不算数**：npm 的读路径是几份独立传播的缓存，它们比 tarball 传播得早。
