@@ -1,69 +1,35 @@
 name: release
 
-# Releasing is two steps, and the second one is a human.
+# Push a v* tag: run the CI gates, publish with provenance, then publish the Release.
 #
-#   1. `git tag vX.Y.Z && git push origin vX.Y.Z` — this workflow runs the same
-#      gates CI runs, then **stages** the package with `npm stage publish`.
-#      Nothing is public yet.
-#   2. A maintainer approves the staged version with 2FA — `npm stage approve
-#      <stage-id>`, or the Staged Packages tab on npmjs.com — and then publishes
-#      the draft Release this workflow left behind:
-#          gh release edit vX.Y.Z --draft=false
-#      Both commands are printed in the run summary, so the run itself says what
-#      is left to do.
+# One-time setup: add an npm **automation** token with publish permission as the
+# repository Actions secret NPM_TOKEN. The package's publishingAccess setting is
+# tfa-required-unless-automation, so this token does not need interactive 2FA.
+# id-token: write is still required: --provenance signs the attestation with the
+# GitHub OIDC identity independently of the npm automation token.
 #
-# Why it is two steps: the trusted publisher is configured **stage-only** —
-# `npm publish` is not among its allowed actions — so a compromised workflow
-# cannot put a package in front of the world on its own. The tag says "this is a
-# release candidate"; the 2FA prompt is what says "and this is a release".
-#
-# A tag is what triggers a real release. There is one manual path, and it exists only
-# because a version that reached the registry outside this workflow cannot be taken
-# back: `workflow_dispatch` with a required `acknowledge_unprovenanced` boolean, which
-# lets a maintainer say by hand that they know the version they tagged is unattested.
-# It defaults to false, and a tag push can never satisfy it (`inputs` is empty there),
-# so the strict path stays strict. The version check below still applies to a manual
-# run — which is why a manual run must be dispatched **on the tag**, not on the
-# default branch: `github.ref_name` is whatever ref you pick, and a branch name would
-# fail the tag/manifest comparison before the acknowledgement is ever consulted.
-#
-# ## One-time setup, on the npm side
-#
-# Package settings -> Trusted publishing -> Add trusted publisher -> GitHub Actions:
-#
-#   organization or user : ACGNnsj
-#   repository           : dsh-jev-tools-continued
-#   workflow filename    : release.yml     (filename only, no path)
-#   environment          : (leave empty)
-#   allowed actions      : leave `npm publish` UNCHECKED — staged publishing only
-#
-# Two more prerequisites from npm's own docs: the package must already exist on
-# the registry, and **2FA must be enabled on the account** — approval, by CLI or
-# on the website, is a proof-of-presence step and cannot be done without it.
-#
-# A connection's provider and required fields cannot be edited after it is
-# created, so a wrong value means deleting the connection and adding it again.
+# npm has announced that bypass-2FA tokens lose direct-publish permission in
+# January 2027. Migrate to a browser-configured trusted publisher before then.
 on:
   push:
     tags: ['v*']
-  # The only manual path, and it requires typing out the acknowledgement: a
-  # version that reached the registry without provenance cannot be taken back,
-  # so continuing past that check has to be a decision somebody made on purpose.
+  # Recovery only: record a Release for a version already public without
+  # provenance. Must be dispatched on the tag, not the default branch.
   workflow_dispatch:
     inputs:
       acknowledge_unprovenanced:
-        description: 'Stage even though this version is already public without provenance (irreversible)'
+        description: 'Publish the Release even though this version is already public without provenance (irreversible)'
         type: boolean
         required: true
         default: false
 
 permissions:
   contents: read
-  id-token: write # the OIDC token npm exchanges for a staging grant
+  id-token: write # GitHub OIDC identity used to sign the npm provenance attestation
 
 jobs:
-  stage:
-    name: stage on npm
+  publish:
+    name: publish on npm
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -74,23 +40,10 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false # never cache in a release build
 
-      # Pinned to the oldest npm that can do both jobs, inside the major this
-      # runner's Node supports — deliberately not `@latest`:
-      #
-      #   >= 11.5.1   trusted publishing (OIDC)
-      #   >= 11.15.0  staged publishing (`npm stage publish`)
-      #
-      # `@latest` is not merely unnecessary here, it is wrong, and 0.1.7's run
-      # measured how: it installs npm 12, whose engines are
-      # `^22.22.2 || ^24.15.0 || >=26.0.0`, while the runner's node 24 is older
-      # than 24.15. npm then warns EBADENGINE and runs on a Node it does not
-      # support — a release path that depends on that is a release path that
-      # breaks on someone else's schedule.
-      - name: Ensure npm can stage and use trusted publishing
+      # Stay on npm 11: npm 12 requires a newer Node 24 than this runner provides.
+      - name: Ensure npm supports provenance
         run: npm install --global 'npm@^11.15.0'
 
-      # The tag and the manifest must agree before anything is uploaded, because
-      # the publish itself takes the version from package.json and ignores the tag.
       - name: The tag and the manifest must agree
         shell: bash
         run: |
@@ -106,159 +59,109 @@ jobs:
       - name: Install
         run: npm ci
 
-      # The same gates CI runs on main, so only something those gates already
-      # passed can be staged.
       - name: Build and test
         run: npm test
 
       - name: The tarball carries nothing local
         run: node scripts/check-tarball.mjs
 
-      # A version being on the registry does NOT mean this pipeline put it there.
-      # A local `npm publish` satisfies `npm view` exactly as a staged release does,
-      # so the old check ("is it published? then we must have staged it") could only
-      # ever wave a bypass through, and did: 0.1.13 and 0.7.3 shipped with no
-      # provenance and a green run. Ask the question that actually distinguishes the
-      # two paths instead — is the version *attested*? Provenance exists only for a
-      # release that came through this workflow, so its absence is the truthful
-      # signal that something published outside the gate.
-      #
-      # `already` is what npm forces on us (it refuses a second staging of a
-      # published version); `unprovenanced` is what we refuse to pass off as fine.
+      # Being present on the registry is not enough: a local publish also satisfies
+      # npm view. Only an attestation distinguishes an attested CI release from an
+      # unprovenanced out-of-band publish.
       - name: Is this version already public, and was it attested?
         id: published
         shell: bash
         run: |
           set -euo pipefail
           v="$(node -p "require('./package.json').version")"
-
           attest() {
             curl -sf -o /dev/null \
               "https://registry.npmjs.org/-/npm/v1/attestations/dsh-jev-tools-continued@${v}"
           }
-
           if ! npm view "dsh-jev-tools-continued@${v}" version >/dev/null 2>&1; then
+            echo "already=false" >> "$GITHUB_OUTPUT"
             echo "unprovenanced=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::dsh-jev-tools-continued@${v} is not on the registry yet; nothing to compare against"
+            echo "::notice::dsh-jev-tools-continued@${v} is not on the registry yet"
             exit 0
           fi
-
           echo "already=true" >> "$GITHUB_OUTPUT"
           if attest; then
             echo "unprovenanced=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::dsh-jev-tools-continued@${v} is public and carries provenance; nothing to stage"
+            echo "::notice::dsh-jev-tools-continued@${v} is public and carries provenance"
           else
             echo "unprovenanced=true" >> "$GITHUB_OUTPUT"
-            echo "::warning title=dsh-jev-tools-continued@${v} is public WITHOUT provenance::This version did not come through this workflow."
+            echo "::warning title=dsh-jev-tools-continued@${v} is public WITHOUT provenance::It did not come through an attested CI release."
           fi
 
-      # npm refuses a second staging, so the gate *is* the red run: the only fix for
-      # a version that is already public is a version that is not. Fail unless the
-      # person running this said, by hand, that they know the version is unprovenanced.
       - name: Refuse to pass an unattested release off as a normal one
         if: steps.published.outputs.unprovenanced == 'true' && inputs.acknowledge_unprovenanced != true
         shell: bash
         run: |
           v="$(node -p "require('./package.json').version")"
           {
-            echo "::error title=dsh-jev-tools-continued@${v} is public without provenance::It did not come through this workflow, and npm will not let a published version be staged again."
+            echo "::error title=dsh-jev-tools-continued@${v} is public without provenance::npm will not let a published version be replaced."
             echo "### \`dsh-jev-tools-continued@${v}\` is public, and unattested"
             echo
-            echo "This is the case the gate exists to catch: a version reached the registry"
-            echo "without passing through \`npm stage publish\`, so it has no provenance and"
-            echo "no 2FA approval behind it."
-            echo
-            echo "It cannot be repaired - npm refuses a second staging of a published version."
-            echo "Going forward:"
-            echo
-            echo "\`\`\`bash"
-            echo "# confirm the registry really has no attestation for it (404 = none)"
-            echo "curl -s -o /dev/null -w '%{http_code}\n' \"
-            echo "  https://registry.npmjs.org/-/npm/v1/attestations/dsh-jev-tools-continued@${v}"
-            echo "\`\`\`"
-            echo
-            echo "- If this tag is the release: bump to the next patch, re-tag, and let this"
-            echo "  workflow stage it. Versions from here on will carry provenance."
-            echo "- If the tag only records an already-public version and you want the run to"
-            echo "  stop failing: Actions -> release -> Run workflow, set **Use workflow from**"
-            echo "  to this tag (not the default branch - the tag/manifest check runs first),"
-            echo "  and tick \`acknowledge_unprovenanced\`."
-            echo
-            echo "Either way **no draft Release was created by this run**: the job that creates"
-            echo "it needs this one, so a red run here skips it. Create the Release by hand if"
-            echo "you still want one (the changelog section for this version is the body)."
+            echo "Bump to the next patch, re-tag, and let this workflow publish it."
+            echo "To record a Release for this version anyway, dispatch this workflow **on the tag**"
+            echo "and tick \`acknowledge_unprovenanced\`. No npm upload will be attempted."
           } >> "$GITHUB_STEP_SUMMARY"
           exit 1
 
-      # No token and no `--provenance` flag: npm takes the OIDC identity for the
-      # grant and attaches provenance itself for a public package. Note that
-      # staging does *not* need 2FA — only approving the staged package does.
-      - name: Stage on npm
+      # The automation token authorizes the upload; GitHub OIDC signs provenance.
+      - name: Publish on npm with provenance
         if: steps.published.outputs.already != 'true'
-        run: npm stage publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --provenance --access public
 
-      - name: What is left to do
-        if: steps.published.outputs.already != 'true'
+      - name: Verify registry version and provenance
+        if: steps.published.outputs.unprovenanced != 'true'
         shell: bash
         run: |
-          {
-            echo "### Staged \`${GITHUB_REF_NAME}\` — nothing is public yet"
-            echo
-            echo "Approve it with 2FA, then publish the draft Release:"
-            echo
-            echo '```bash'
-            echo "# find the <stage-id> (needs npm >= 11.15.0 locally)"
-            echo "npm stage list dsh-jev-tools-continued"
-            echo "# prompts for 2FA; npmjs.com -> Staged Packages works too"
-            echo "npm stage approve <stage-id>"
-            echo "gh release edit ${GITHUB_REF_NAME} --draft=false"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          v="$(node -p "require('./package.json').version")"
+          # ponytail: bounded 60s propagation poll; extend only if a real run outlasts it.
+          for attempt in {1..12}; do
+            if curl -sf -o /dev/null "https://registry.npmjs.org/dsh-jev-tools-continued/${v}" && \
+               curl -sf -o /dev/null "https://registry.npmjs.org/-/npm/v1/attestations/dsh-jev-tools-continued@${v}"; then
+              echo "Verified dsh-jev-tools-continued@${v} and its provenance attestation"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::dsh-jev-tools-continued@${v} or its provenance is not visible after 60s"
+          exit 1
 
-      - name: Already public
-        if: steps.published.outputs.already == 'true' && steps.published.outputs.unprovenanced != 'true'
+      - name: Release summary
         shell: bash
         run: |
-          {
-            echo "### \`${GITHUB_REF_NAME}\` is already public — nothing was staged"
-            echo
-            echo "npm already serves this version, so there is nothing to approve."
-            echo "The draft Release below is the one thing left:"
-            echo
-            echo '```bash'
-            echo "gh release edit ${GITHUB_REF_NAME} --draft=false"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.published.outputs.unprovenanced }}" = 'true' ]; then
+            echo "### \`${GITHUB_REF_NAME}\` was already public without provenance; no upload was attempted" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Published \`${GITHUB_REF_NAME}\` on npm with provenance" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
-  # A separate job with its own permissions on purpose: creating a Release writes
-  # to the repository, and the job that exchanges an OIDC token for a staging
-  # grant should not also be able to write to it. Least privilege per job, not
-  # per workflow.
-  #
-  # The Release is a **draft**, because at this point the package is staged and
-  # not public: an announcement that goes out before the thing it announces is
-  # the one mistake this whole flow exists to make impossible. Step 2 above
-  # publishes it.
+  # Keep repository write permission separate from the job holding NPM_TOKEN.
   release:
-    name: draft GitHub Release
-    needs: stage
+    name: publish GitHub Release
+    needs: publish
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The body is the changelog section for this version — both language sides,
-      # because they are peers rather than an original and a summary. The script
-      # exits non-zero when the section is missing, which is the point: an empty
-      # release is worse than a red workflow, since nobody sees it fail.
-      - name: Draft the Release
+      - name: Publish the Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           node scripts/release-notes.ts "${GITHUB_REF_NAME#v}" > release-notes.md
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "${GITHUB_REF_NAME}" \
-            --draft \
-            --notes-file release-notes.md
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release edit "${GITHUB_REF_NAME}" --draft=false --notes-file release-notes.md
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "${GITHUB_REF_NAME}" \
+              --notes-file release-notes.md
+          fi

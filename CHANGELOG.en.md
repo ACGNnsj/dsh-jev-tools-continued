@@ -36,10 +36,10 @@ Published on npm: `npm i dsh-jev-tools-continued`. It can also be installed from
 ### Fixed
 
 - **The release package name and repository links are now `dsh-jev-tools-continued`.** The release workflow's
-  provenance check and staging commands, and the README install command and npm badges, no longer point at
+  provenance check and publish command, and the README install command and npm badges, no longer point at
   the old `dsh-jev-tools`.
-- **Supersedes `0.2.1`, which was published without provenance.** Runtime code is unchanged; this version goes
-  through the tag, trusted-publishing and 2FA staging-approval path.
+- **Supersedes `0.2.1`, which was published without provenance.** Runtime code is unchanged; GitHub Actions
+  publishes this version with an automation token and a Sigstore provenance attestation, without interactive 2FA.
 
 ## [0.2.1] — 2026-11-23
 

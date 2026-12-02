@@ -34,9 +34,9 @@
 
 ### Fixed
 
-- **发布包名与仓库链接统一为 `dsh-jev-tools-continued`。** 发布 workflow 的 provenance 检查、staging 命令、
+- **发布包名与仓库链接统一为 `dsh-jev-tools-continued`。** 发布 workflow 的 provenance 检查、发布命令、
   README 安装命令和 npm 徽章不再指向旧的 `dsh-jev-tools`。
-- **替代无 provenance 的 `0.2.1`。** 运行时代码不变；本版本经 tag、trusted publishing 与 2FA staging 审批发布。
+- **替代无 provenance 的 `0.2.1`。** 运行时代码不变；本版本由 GitHub Actions 使用 automation token 直发，并带 Sigstore provenance，无需人工 2FA 审批。
 
 ## [0.2.1] — 2026-11-23
 
