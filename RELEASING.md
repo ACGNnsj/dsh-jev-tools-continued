@@ -96,7 +96,7 @@ npm pack dsh-jev-tools-continued@<version> --cache <新目录> --prefer-online
 gh release view vX.Y.Z
 ```
 
-registry 元数据与 attestation 都应返回 200；tarball 的 sha1 要与本次构建一致。刚发布时 CDN 传播可能滞后，workflow 已做 60 秒有界重试，不要重复 publish 同一版本。
+registry 元数据与 attestation 都应返回 200；tarball 的 sha1 要与本次构建一致。刚发布时 npm 处理与 CDN 传播可能滞后（0.2.2 实测：publish 返回后约 78 秒版本才可见，attestation 更晚），workflow 已做 15 分钟有界重试，不要重复 publish 同一版本——版本一旦可见，在 tag 上重新 dispatch 该 workflow 即可补发 Release，不会再次上传。
 
 ## 出问题时
 
