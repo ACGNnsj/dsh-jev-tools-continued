@@ -241,7 +241,7 @@ export function createSkillSuggestListener (deps: SkillSuggestDeps): PreStepList
       noteSkip('circuit')
       return downstream
     }
-    const grant = deps.budget.tryConsume(agentId, payload.turn)
+    const grant = deps.budget.tryConsume(agentId, payload.turn, 'suggest')
     if (!grant.ok) {
       circuit.abandon(agentId, entry.probe)
       noteSkip(grant.reason)

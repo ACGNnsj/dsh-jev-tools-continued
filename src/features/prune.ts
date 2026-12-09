@@ -433,7 +433,7 @@ export function createPruneListener (deps: PruneDeps): PostToolListener {
       const turn = deps.cache.turn(agentId) ?? 0
       const entry = circuit.tryEnter(agentId)
       if (!entry.ok) return skip('circuit', { originalTokens }, 'screen')
-      const grant = deps.budget.tryConsume(agentId, turn)
+      const grant = deps.budget.tryConsume(agentId, turn, 'screen')
       if (!grant.ok) { circuit.abandon(agentId, entry.probe); return skip(grant.reason, { originalTokens }, 'screen') }
       const key = await deps.keys.first(agentId)
       if (key === undefined) { circuit.abandon(agentId, entry.probe); return skip('no-key', { originalTokens }, 'screen') }
@@ -482,7 +482,7 @@ export function createPruneListener (deps: PruneDeps): PostToolListener {
     const turn = deps.cache.turn(agentId) ?? 0
     const entry = circuit.tryEnter(agentId)
     if (!entry.ok) return skip('circuit', { originalTokens })
-    const grant = deps.budget.tryConsume(agentId, turn)
+    const grant = deps.budget.tryConsume(agentId, turn, 'prune')
     if (!grant.ok) { circuit.abandon(agentId, entry.probe); return skip(grant.reason, { originalTokens }) }
 
     const sessionKey = await deps.keys.first(agentId)

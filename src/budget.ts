@@ -17,6 +17,12 @@
 /** Why a judgment was refused. */
 export type BudgetRefusal = 'budget-turn' | 'budget-session'
 
+/** An automatic capability, for per-turn budget partitioning. */
+export type BudgetCapability = 'prune' | 'screen' | 'suggest'
+
+/** Per-turn slots held back from non-prune capabilities for pruning. */
+const PRUNE_RESERVE = 1
+
 /** The result of asking for one judgment. */
 export type BudgetGrant =
   | { readonly ok: true }
@@ -26,9 +32,10 @@ export type BudgetGrant =
 export interface Budget {
   /**
    * Consume one allowance for an automatic capability, bounded per turn as well
-   * as per session.
+   * as per session. The per-turn total is shared, but non-prune capabilities
+   * stop short of it so the last slot stays available to pruning.
    */
-  tryConsume (agentId: string, turn: number): BudgetGrant
+  tryConsume (agentId: string, turn: number, capability: BudgetCapability): BudgetGrant
   /**
    * Consume one allowance for an explicit call, bounded per session only.
    *
@@ -75,11 +82,13 @@ export function createBudget (perTurn: number, perSession: number, maxAgents = 6
   }
 
   return {
-    tryConsume (agentId, turn) {
+    tryConsume (agentId, turn, capability) {
       const counters = countersFor(agentId)
       if (counters.session >= perSession) return { ok: false, reason: 'budget-session' }
       const used = counters.turns.get(turn) ?? 0
-      if (used >= perTurn) return { ok: false, reason: 'budget-turn' }
+      // ponytail: reserve the last per-turn slot for prune; at perTurn=1 non-prune gets zero by design.
+      const ceiling = capability === 'prune' ? perTurn : Math.max(0, perTurn - PRUNE_RESERVE)
+      if (used >= ceiling) return { ok: false, reason: 'budget-turn' }
       counters.session += 1
       counters.turns.set(turn, used + 1)
       return { ok: true }

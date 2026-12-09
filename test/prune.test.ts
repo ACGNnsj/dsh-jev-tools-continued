@@ -624,3 +624,14 @@ test('circuit opens after five server failures and skips without spending budget
   assert.equal(budget.sessionUsage('agent-1'), usage, 'a circuit skip spends no budget')
   assert.equal(ledger.entries().at(-1)?.skip, 'circuit')
 })
+
+test('earlier suggest/screen judgments cannot take the last per-turn slot from prune', async () => {
+  const { listener, cache, ledger, judgeCalls, budget } = harness({ config: { prune: { perTurnLimit: 2 } } })
+  cache.remember('agent-1', 'fix the parser bug in the prune listener')
+  cache.rememberTurn('agent-1', 1)
+  assert.equal(budget.tryConsume('agent-1', 1, 'suggest').ok, true)
+  assert.deepEqual(budget.tryConsume('agent-1', 1, 'screen'), { ok: false, reason: 'budget-turn' })
+  await listener(EXEC, { isError: false, content: [{ type: 'text', text: payload(30) }] }, accept)
+  assert.equal(judgeCalls.length, 1, 'prune still judged with the reserved slot')
+  assert.equal(ledger.entries().at(-1)?.outcome, 'judged')
+})
