@@ -51,6 +51,7 @@ const CATALOG = {
   'skip.overloaded': { zh: '服务端暂时过载', en: 'the service is temporarily overloaded' },
   'skip.server': { zh: '服务端错误', en: 'server error' },
   'skip.network': { zh: '网络错误', en: 'network error' },
+  'skip.circuit': { zh: '后端连续失败已熔断，冷却中', en: 'backend repeatedly failing; circuit open' },
   'skip.malformed-response': { zh: '响应无法解析', en: 'the response could not be parsed' },
   'skip.unknown': { zh: '未知错误', en: 'an unrecognised error' },
 

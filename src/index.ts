@@ -17,6 +17,7 @@
 
 import { Config, TYPESAFE_KEYS_URL, resolveSettings, type JevSettings } from './config.js'
 import { createBudget } from './budget.js'
+import { createCircuitBreaker } from './circuit.js'
 import { createContextCache, textOfContent } from './context-cache.js'
 import { createGatedLedger, createLazyLedger } from './ledger.js'
 import { createDomainLedger, ledgerDomainSpec } from './ledger-domain.js'
@@ -84,6 +85,7 @@ export function apply (ctx: PluginContext, entry?: unknown): void {
   // long-lived and every session creates an agent.
   const cache = createContextCache()
   const budget = createBudget(current.prune.perTurnLimit, current.sessionCallLimit)
+  const circuit = createCircuitBreaker()
   const memo = createMemo<readonly unknown[]>(256)
 
   // Where a capability that cannot judge at all — no key, or a key the endpoint
@@ -219,6 +221,7 @@ export function apply (ctx: PluginContext, entry?: unknown): void {
     pruner: () => pruner,
     cache,
     budget,
+    circuit,
     memo,
     ledger,
     notices,
@@ -246,6 +249,7 @@ export function apply (ctx: PluginContext, entry?: unknown): void {
     skills: () => skills,
     cache,
     budget,
+    circuit,
     ledger,
     notices,
     now: () => Date.now(),
@@ -265,6 +269,7 @@ export function apply (ctx: PluginContext, entry?: unknown): void {
       backendFor,
       cache,
       budget,
+      circuit,
       ledger,
       now: () => Date.now(),
     }
