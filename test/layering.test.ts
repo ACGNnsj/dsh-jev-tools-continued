@@ -40,6 +40,7 @@ const LAYERS: Record<string, number> = {
   'backends/types': 0,
   budget: 0,
   calibrate: 0,
+  circuit: 0,
   config: 0,
   'context-cache': 0,
   host: 0,

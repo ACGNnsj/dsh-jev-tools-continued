@@ -37,6 +37,7 @@ export type SkipReason =
   | 'overloaded' // 529
   | 'server' // 5xx or an unreadable success body
   | 'network' // transport failure
+  | 'circuit' // backend repeatedly failing; cooling down
   | 'malformed-response' // a 200 this client cannot read
   | 'unknown' // a thrown error with no classification
 

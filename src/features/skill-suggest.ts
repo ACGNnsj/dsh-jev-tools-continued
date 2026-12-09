@@ -41,6 +41,7 @@ import type { DecisionBackend, JudgmentRequest } from '../backends/types.js'
 import type { JevSettings } from '../config.js'
 import type { ContextCache } from '../context-cache.js'
 import type { Budget } from '../budget.js'
+import { NOOP_CIRCUIT_BREAKER, type CircuitBreaker } from '../circuit.js'
 import type { KeyPool } from '../keys.js'
 import type { Ledger } from '../ledger.js'
 import type { DegradeNotices } from '../notify.js'
@@ -99,6 +100,8 @@ export interface SkillSuggestDeps {
   readonly skills: () => SkillsService | undefined
   readonly cache: ContextCache
   readonly budget: Budget
+  /** Session circuit breaker; omitted disables it. */
+  readonly circuit?: CircuitBreaker
   readonly ledger: Ledger
   /** Where a structural decline is reported, so it is not silent. */
   readonly notices: DegradeNotices
@@ -115,6 +118,7 @@ export interface SkillSuggestDeps {
  * @returns the listener.
  */
 export function createSkillSuggestListener (deps: SkillSuggestDeps): PreStepListener {
+  const circuit = deps.circuit ?? NOOP_CIRCUIT_BREAKER
   /**
    * Last turn a judgment was *attempted* for, per agent.
    *
@@ -232,8 +236,14 @@ export function createSkillSuggestListener (deps: SkillSuggestDeps): PreStepList
       return downstream
     }
 
-    const grant = deps.budget.tryConsume(agentId, payload.turn)
+    const entry = circuit.tryEnter(agentId)
+    if (!entry.ok) {
+      noteSkip('circuit')
+      return downstream
+    }
+    const grant = deps.budget.tryConsume(agentId, payload.turn, 'suggest')
     if (!grant.ok) {
+      circuit.abandon(agentId, entry.probe)
       noteSkip(grant.reason)
       return downstream
     }
@@ -276,8 +286,10 @@ export function createSkillSuggestListener (deps: SkillSuggestDeps): PreStepList
     let judged
     try {
       judged = await deps.backendFor(key, model, agentId).judge(request, payload.signal)
+      circuit.recordSuccess(agentId, entry.probe)
     } catch (error) {
       const problem = error instanceof JevError ? error.problem : 'unknown'
+      circuit.recordFailure(agentId, problem, entry.probe)
       // One classification for both surfaces. These used to disagree: the notice
       // was mapped through `reasonFromFailure` while the ledger took
       // `problem as never`, which let an unrecognised string into a closed union

@@ -24,6 +24,7 @@ import { detectLang, t, type Lang } from '../i18n.js'
 import { TYPESAFE_KEYS_URL, type JevSettings } from '../config.js'
 import type { Answer, DecisionBackend, JudgmentRequest, Question } from '../backends/types.js'
 import type { Budget } from '../budget.js'
+import { NOOP_CIRCUIT_BREAKER, type CircuitBreaker } from '../circuit.js'
 import type { ContextCache } from '../context-cache.js'
 import type { ToolDefinitionLike } from '../host.js'
 import type { KeyPool } from '../keys.js'
@@ -37,6 +38,8 @@ export interface JevAskDeps {
   readonly backendFor: (apiKey: string, model: string, agentId?: string) => DecisionBackend
   readonly cache: ContextCache
   readonly budget: Budget
+  /** Session circuit breaker; omitted disables it. */
+  readonly circuit?: CircuitBreaker
   readonly ledger: Ledger
   readonly now: () => number
 }
@@ -75,6 +78,7 @@ function describe (id: string, answer: Answer, lang: Lang): string {
  * @returns the definition to register.
  */
 export function createJevAskTool (deps: JevAskDeps): ToolDefinitionLike {
+  const circuit = deps.circuit ?? NOOP_CIRCUIT_BREAKER
   /**
    * Record a declined call so `/jev-status` can explain it later — and so the
    * conversation sees *why*.
@@ -177,8 +181,15 @@ export function createJevAskTool (deps: JevAskDeps): ToolDefinitionLike {
         return declined('invalid-request', violations.map(v => v.detail).join('; '), lang, agentId)
       }
 
+      const entry = circuit.tryEnter(agentId)
+      if (!entry.ok) {
+        return declined('circuit',
+          'The judgment backend has failed repeatedly in this session and is cooling down; nothing was sent.',
+          lang, agentId)
+      }
       const grant = deps.budget.tryConsumeSession(agentId)
       if (!grant.ok) {
+        circuit.abandon(agentId, entry.probe)
         // `tryConsumeSession` can only refuse on the session ceiling, so the
         // detail now names the ceiling that actually stopped it. The old text
         // claimed the session allowance while the check was a per-turn one.
@@ -190,6 +201,7 @@ export function createJevAskTool (deps: JevAskDeps): ToolDefinitionLike {
 
       const key = await deps.keys.first(agentId)
       if (key === undefined) {
+        circuit.abandon(agentId, entry.probe)
         return {
           ...declined('no-key', `Could not resolve a key from ${settings.apiKeyEnv}.`, lang, agentId),
           hint: `Create an API key at ${TYPESAFE_KEYS_URL} and paste it into the plugin settings page, `
@@ -202,8 +214,10 @@ export function createJevAskTool (deps: JevAskDeps): ToolDefinitionLike {
       let judged
       try {
         judged = await deps.backendFor(key, model, agentId).judge(request, exec.signal)
+        circuit.recordSuccess(agentId, entry.probe)
       } catch (error) {
         const problem = error instanceof JevError ? error.problem : 'unknown'
+        circuit.recordFailure(agentId, problem, entry.probe)
         const detail = error instanceof Error ? error.message : String(error)
         return declined(problem as SkipReason, detail, lang, agentId)
       }

@@ -21,6 +21,7 @@ import { createMemoryLedger } from '../lib/ledger.js'
 import { createMemo } from '../lib/memo.js'
 import type { CredentialsService, PostToolDecision } from '../lib/host.js'
 import { createKeyPool } from '../lib/keys.js'
+import { createCircuitBreaker, type CircuitBreaker } from '../lib/circuit.js'
 
 const SETTINGS = resolveSettings(undefined)
 
@@ -70,6 +71,10 @@ function harness (options: {
    * from a pruner that measured zero.
    */
   baseline?: (blocks: readonly unknown[]) => readonly unknown[] | null
+  /** Circuit breaker under test; omitted leaves the listener unguarded. */
+  circuit?: CircuitBreaker
+  /** The first N backend judgments throw JevError('server') instead of answering. */
+  failures?: number
 } = {}) {
   const cache = createContextCache()
   const ledger = createMemoryLedger()
@@ -78,6 +83,7 @@ function harness (options: {
   // A holder rather than a constant, so a test can change settings between
   // calls — which is the only way to prove that a mode does not leak state.
   const holder = { value: resolveSettings(options.config) }
+  const budget = createBudget(holder.value.prune.perTurnLimit, holder.value.sessionCallLimit)
   const listener = createPruneListener({
     settings: () => holder.value,
     keys: createKeyPool(() => options.key ?? KEYED, () => ['TYPESAFE_API_KEY']),
@@ -85,6 +91,7 @@ function harness (options: {
       id: 'fake',
       judge: async (request) => {
         judgeCalls.push(request)
+        if (judgeCalls.length <= (options.failures ?? 0)) throw new JevError('server', 'backend unavailable')
         const ids = Object.keys(request.questions)
         const answers: Record<string, unknown> = {}
         ids.forEach((id, index) => {
@@ -102,14 +109,15 @@ function harness (options: {
       ? undefined
       : { measureContent: () => 0, pruneContent: options.baseline },
     cache,
-    budget: createBudget(holder.value.prune.perTurnLimit, holder.value.sessionCallLimit),
+    budget,
+    circuit: options.circuit,
     memo: createMemo(),
     ledger,
     notices,
     now: () => 1_000,
     newMessageId: () => 'notice-1',
   })
-  return { listener, cache, ledger, notices, judgeCalls, holder }
+  return { listener, cache, ledger, notices, judgeCalls, holder, budget }
 }
 
 const EXEC = {
@@ -598,4 +606,32 @@ test('forgetting an agent clears both its task and its turn', () => {
   cache.forget('agent-1')
   assert.equal(cache.task('agent-1'), undefined)
   assert.equal(cache.turn('agent-1'), undefined)
+})
+
+test('circuit opens after five server failures and skips without spending budget', async () => {
+  const circuit = createCircuitBreaker()
+  const { listener, cache, ledger, judgeCalls, budget } = harness({ circuit, failures: 99 })
+  cache.remember('agent-1', 'fix the parser bug in the prune listener')
+  for (let turn = 1; turn <= 5; turn += 1) {
+    cache.rememberTurn('agent-1', turn)
+    await listener(EXEC, { isError: false, content: [{ type: 'text', text: payload(30) }] }, accept)
+  }
+  assert.equal(judgeCalls.length, 5)
+  const usage = budget.sessionUsage('agent-1')
+  cache.rememberTurn('agent-1', 6)
+  await listener(EXEC, { isError: false, content: [{ type: 'text', text: payload(30) }] }, accept)
+  assert.equal(judgeCalls.length, 5, 'backend is not called while the circuit is open')
+  assert.equal(budget.sessionUsage('agent-1'), usage, 'a circuit skip spends no budget')
+  assert.equal(ledger.entries().at(-1)?.skip, 'circuit')
+})
+
+test('earlier suggest/screen judgments cannot take the last per-turn slot from prune', async () => {
+  const { listener, cache, ledger, judgeCalls, budget } = harness({ config: { prune: { perTurnLimit: 2 } } })
+  cache.remember('agent-1', 'fix the parser bug in the prune listener')
+  cache.rememberTurn('agent-1', 1)
+  assert.equal(budget.tryConsume('agent-1', 1, 'suggest').ok, true)
+  assert.deepEqual(budget.tryConsume('agent-1', 1, 'screen'), { ok: false, reason: 'budget-turn' })
+  await listener(EXEC, { isError: false, content: [{ type: 'text', text: payload(30) }] }, accept)
+  assert.equal(judgeCalls.length, 1, 'prune still judged with the reserved slot')
+  assert.equal(ledger.entries().at(-1)?.outcome, 'judged')
 })

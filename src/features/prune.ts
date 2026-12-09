@@ -43,6 +43,7 @@ import type { DecisionBackend, JudgmentRequest, Question } from '../backends/typ
 import type { JevSettings } from '../config.js'
 import type { ContextCache } from '../context-cache.js'
 import type { Budget } from '../budget.js'
+import { NOOP_CIRCUIT_BREAKER, type CircuitBreaker } from '../circuit.js'
 import type { Memo } from '../memo.js'
 import type { Ledger, LedgerFeature, BaselineUnavailable } from '../ledger.js'
 import type { KeyPool } from '../keys.js'
@@ -81,6 +82,8 @@ export interface PruneDeps {
   readonly pruner: () => ToolResultPrunerService | undefined
   readonly cache: ContextCache
   readonly budget: Budget
+  /** Session circuit breaker; omitted disables it. */
+  readonly circuit?: CircuitBreaker
   readonly memo: Memo<readonly unknown[]>
   readonly ledger: Ledger
   /**
@@ -326,6 +329,7 @@ function shadowNotice (
  * @returns the listener.
  */
 export function createPruneListener (deps: PruneDeps): PostToolListener {
+  const circuit = deps.circuit ?? NOOP_CIRCUIT_BREAKER
   return async (exec, result, next): Promise<PostToolDecision> => {
     const started = deps.now()
     const settings = deps.settings()
@@ -427,10 +431,12 @@ export function createPruneListener (deps: PruneDeps): PostToolListener {
     // only path that spends a request of its own.
     if (screenPlan === 'only') {
       const turn = deps.cache.turn(agentId) ?? 0
-      const grant = deps.budget.tryConsume(agentId, turn)
-      if (!grant.ok) return skip(grant.reason, { originalTokens }, 'screen')
+      const entry = circuit.tryEnter(agentId)
+      if (!entry.ok) return skip('circuit', { originalTokens }, 'screen')
+      const grant = deps.budget.tryConsume(agentId, turn, 'screen')
+      if (!grant.ok) { circuit.abandon(agentId, entry.probe); return skip(grant.reason, { originalTokens }, 'screen') }
       const key = await deps.keys.first(agentId)
-      if (key === undefined) return skip('no-key', { originalTokens }, 'screen')
+      if (key === undefined) { circuit.abandon(agentId, entry.probe); return skip('no-key', { originalTokens }, 'screen') }
 
       const question = injectionQuestion('content')
       let screened
@@ -440,8 +446,10 @@ export function createPruneListener (deps: PruneDeps): PostToolListener {
           questions: { [INJECTION_ID]: question },
           model: settings.model,
         }, exec.signal)
+        circuit.recordSuccess(agentId, entry.probe)
       } catch (error) {
         const problem = error instanceof JevError ? error.problem : undefined
+        circuit.recordFailure(agentId, problem, entry.probe)
         return skip(reasonFromFailure(problem), { originalTokens, ...failureDetails(error) }, 'screen')
       }
 
@@ -472,14 +480,16 @@ export function createPruneListener (deps: PruneDeps): PostToolListener {
     }
 
     const turn = deps.cache.turn(agentId) ?? 0
-    const grant = deps.budget.tryConsume(agentId, turn)
-    if (!grant.ok) return skip(grant.reason, { originalTokens })
+    const entry = circuit.tryEnter(agentId)
+    if (!entry.ok) return skip('circuit', { originalTokens })
+    const grant = deps.budget.tryConsume(agentId, turn, 'prune')
+    if (!grant.ok) { circuit.abandon(agentId, entry.probe); return skip(grant.reason, { originalTokens }) }
 
     const sessionKey = await deps.keys.first(agentId)
-    if (sessionKey === undefined) return skip('no-key', { originalTokens })
+    if (sessionKey === undefined) { circuit.abandon(agentId, entry.probe); return skip('no-key', { originalTokens }) }
 
     const chunks = chunkText(sourceText)
-    if (chunks.length < 2) return skip('empty', { originalTokens })
+    if (chunks.length < 2) { circuit.abandon(agentId, entry.probe); return skip('empty', { originalTokens }) }
 
     const model = settings.model
     // The key hashes the content itself, never its size: token counts are
@@ -494,6 +504,7 @@ export function createPruneListener (deps: PruneDeps): PostToolListener {
     // payloads are re-judged in shadow mode, which is also the point of it.
     const cached = config.shadow ? undefined : deps.memo.get(key)
     if (cached !== undefined) {
+      circuit.abandon(agentId, entry.probe)
       return withNotice(cached, notice(
         deps.newMessageId(), exec.name, originalTokens,
         estimateTokens(textOf(cached)), chunks.length, chunks.length, lang))
@@ -529,8 +540,10 @@ export function createPruneListener (deps: PruneDeps): PostToolListener {
     let judged
     try {
       judged = await deps.backendFor(sessionKey, model, agentId).judge(request, exec.signal)
+      circuit.recordSuccess(agentId, entry.probe)
     } catch (error) {
       const problem = error instanceof JevError ? error.problem : undefined
+      circuit.recordFailure(agentId, problem, entry.probe)
       return skip(reasonFromFailure(problem), { originalTokens, ...failureDetails(error) })
     }
 
