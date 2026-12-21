@@ -214,7 +214,11 @@ export function createSkillSuggestListener (deps: SkillSuggestDeps): PreStepList
       // That is how this capability stayed silent in every session it ran in.
       catalog = await skills.list({
         scope: payload.agent,
-        cwd: payload.agent.session?.header?.cwd,
+        // New-core sessions expose the workspace cwd on the session itself in
+        // some shapes and under `header` in others; read both rather than
+        // silently falling back to the global layer.
+        cwd: payload.agent.session?.header?.cwd
+          ?? (payload.agent.session as { cwd?: string } | undefined)?.cwd,
       })
     } catch (error) {
       // Once per turn, not once per step: the same failure on every step of a
@@ -224,7 +228,13 @@ export function createSkillSuggestListener (deps: SkillSuggestDeps): PreStepList
       }
       return downstream
     }
-    if (catalog.length < settings.suggest.minCatalogSize) {
+    // New-core registries return invocation-neutral summaries. Only skills a
+    // model may invoke can be suggested; the rest would pad the catalog past
+    // the size floor without ever being choosable.
+    const invocable = catalog.filter(
+      skill => (skill as { invocation?: { modelInvocable?: boolean } }).invocation?.modelInvocable !== false
+    )
+    if (invocable.length < settings.suggest.minCatalogSize) {
       noteSkip('catalog-too-small')
       return downstream
     }
@@ -251,7 +261,7 @@ export function createSkillSuggestListener (deps: SkillSuggestDeps): PreStepList
     // A Choice caps at 255 options; the catalog is far smaller in practice, but
     // the guard keeps a pathological deployment from producing a rejected
     // request.
-    const options = catalog.slice(0, 254)
+    const options = invocable.slice(0, 254)
     // English on purpose: this text goes to the model, not to the reader, and
     // the vendor documents English as its strongest training language.
     const criteria: Record<string, string> = {

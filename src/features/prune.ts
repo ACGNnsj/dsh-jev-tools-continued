@@ -643,6 +643,10 @@ export function createPruneListener (deps: PruneDeps): PostToolListener {
     const baselinePruner = deps.pruner()
     if (baselinePruner === undefined) {
       baselineUnavailable = 'no-service'
+    } else if (typeof baselinePruner.pruneContent !== 'function') {
+      // A pruner without the baseline method is not a measurement source;
+      // calling it would throw and be misread as a pruning error.
+      baselineUnavailable = 'error'
     } else {
       try {
         const baseline = baselinePruner.pruneContent(effective)
