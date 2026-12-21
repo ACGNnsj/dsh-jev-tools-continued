@@ -46,6 +46,7 @@ const CATALOG = {
   'skip.aborted': { zh: '已取消', en: 'cancelled' },
   'skip.invalid-request': { zh: '请求在发送前被拒绝', en: 'the request was refused before sending' },
   'skip.unauthorized': { zh: 'API key 无效', en: 'the API key is invalid' },
+  'skip.forbidden': { zh: '服务端拒绝访问（403，可能受地区限制）', en: 'access refused (403, possibly region-blocked)' },
   'skip.bad-request': { zh: '请求体被服务端拒绝', en: 'the server rejected the request body' },
   'skip.rate-limited': { zh: '触发速率限制', en: 'rate limited' },
   'skip.overloaded': { zh: '服务端暂时过载', en: 'the service is temporarily overloaded' },

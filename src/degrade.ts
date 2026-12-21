@@ -32,6 +32,7 @@ export type SkipReason =
   | 'aborted' // the caller cancelled
   | 'invalid-request' // refused by the pre-flight guards
   | 'unauthorized' // 401 — bad or missing key
+  | 'forbidden' // 403 — refused or region-blocked
   | 'bad-request' // 422 — the body was rejected
   | 'rate-limited' // 429
   | 'overloaded' // 529
