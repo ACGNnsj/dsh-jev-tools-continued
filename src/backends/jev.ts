@@ -31,7 +31,7 @@ export const DEFAULT_TIMEOUT_MS = 10_000
 
 /** Everything that can go wrong, as a value rather than a message. */
 export type JevProblem =
-  | 'invalid-request' | 'unauthorized' | 'bad-request' | 'rate-limited'
+  | 'invalid-request' | 'unauthorized' | 'forbidden' | 'bad-request' | 'rate-limited'
   | 'overloaded' | 'server' | 'network' | 'aborted' | 'malformed-response'
 
 /** A failed judgment. */
@@ -72,6 +72,7 @@ export interface JevBackendOptions {
 /** Map the transport's classification onto this backend's. */
 const PROBLEM_MAP: Readonly<Record<HttpProblem, JevProblem>> = {
   unauthorized: 'unauthorized',
+  forbidden: 'forbidden',
   'bad-request': 'bad-request',
   'rate-limited': 'rate-limited',
   overloaded: 'overloaded',

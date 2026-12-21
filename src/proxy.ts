@@ -28,15 +28,32 @@ const REG_PATH = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet S
 /** How long a `reg query` may take before the read is abandoned. */
 const REG_TIMEOUT_MS = 1_500
 
+/** How long a resolved `system` proxy stays cached before re-reading the OS setting. */
+const SYSTEM_PROXY_TTL_MS = 60_000
+
+/** Ceiling on cached custom proxy dispatchers. */
+const MAX_CACHE_ENTRIES = 8
+
+interface CacheEntry {
+  readonly pending: Promise<unknown | undefined>
+  readonly expiresAt: number
+}
+
 /**
  * Resolved dispatchers, keyed by the setting that produced them.
  *
  * A proxy setting changes rarely and reading the registry costs a process spawn,
- * so the promise is memoised rather than re-derived per request. Keying on the
- * setting text means editing the setting produces a different entry instead of
- * serving a stale one.
+ * so the promise is memoised rather than re-derived per request. `system` entries
+ * expire after a short TTL so toggling the OS proxy takes effect without a restart.
  */
-const cache = new Map<string, Promise<unknown | undefined>>()
+const cache = new Map<string, CacheEntry>()
+
+function disposeDispatcher (pending: Promise<unknown | undefined>): void {
+  void pending.then(dispatcher => {
+    const closable = dispatcher as { close?: () => Promise<void> } | undefined
+    if (typeof closable?.close === 'function') void closable.close().catch(() => undefined)
+  }).catch(() => undefined)
+}
 
 /**
  * Resolve the dispatcher for a proxy setting.
@@ -46,10 +63,24 @@ const cache = new Map<string, Promise<unknown | undefined>>()
  */
 export function dispatcherFor (setting: string): Promise<unknown | undefined> {
   const key = setting.trim()
+  const now = Date.now()
   const cached = cache.get(key)
-  if (cached !== undefined) return cached
+  if (cached !== undefined) {
+    if (cached.expiresAt > now) return cached.pending
+    cache.delete(key)
+    disposeDispatcher(cached.pending)
+  }
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value
+    if (oldestKey !== undefined) {
+      const oldest = cache.get(oldestKey)
+      cache.delete(oldestKey)
+      if (oldest !== undefined) disposeDispatcher(oldest.pending)
+    }
+  }
   const pending = build(key)
-  cache.set(key, pending)
+  const expiresAt = key.toLowerCase() === 'system' ? now + SYSTEM_PROXY_TTL_MS : Number.POSITIVE_INFINITY
+  cache.set(key, { pending, expiresAt })
   return pending
 }
 

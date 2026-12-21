@@ -106,11 +106,6 @@
     },
     "client": {
       "platform": "web"
-    },
-    "compatibility": {
-      "dshReleases": {
-        "0.1.6-alpha.2": "compatible"
-      }
     }
   },
   "dshWorkshop": {

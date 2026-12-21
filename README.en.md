@@ -79,7 +79,7 @@ That command **installs the package and registers it as a profile layer**: this 
 **With no key the plugin is completely inert**: it mounts, nothing takes effect, and it makes **no network request at all**. Any one of three ways works, and none needs a restart:
 
 1. **Already using Jev — nothing to configure.** The variable it reads is the official SDK's `TYPESAFE_API_KEY`.
-2. **Settings → Plugins → `dsh-jev-tools`** and paste it; the key is written through DSH's credential store and is never echoed back.
+2. **Settings → Plugins → `dsh-jev-tools-continued`** and paste it; the key is written through DSH's credential store and is never echoed back.
 3. **Environment variable or `.env`** — resolution order: process environment > project-env > user-env > `.env` > managed storage.
 
 Get a key at <https://console.typesafe.ai/keys>.

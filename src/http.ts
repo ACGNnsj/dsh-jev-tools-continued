@@ -15,7 +15,7 @@
 
 /** Why a request did not produce a usable response. */
 export type HttpProblem =
-  | 'unauthorized' | 'bad-request' | 'rate-limited' | 'overloaded'
+  | 'unauthorized' | 'forbidden' | 'bad-request' | 'rate-limited' | 'overloaded'
   | 'server' | 'network' | 'aborted'
 
 /** A usable response. */
@@ -109,6 +109,7 @@ export function parseRetryAfter (headers: Headers): number | undefined {
 /** Classify a non-2xx status. */
 function problemFor (status: number): HttpProblem {
   if (status === 401) return 'unauthorized'
+  if (status === 403) return 'forbidden'
   if (status === 422) return 'bad-request'
   if (status === 429) return 'rate-limited'
   if (status === 529) return 'overloaded'

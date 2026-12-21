@@ -79,7 +79,7 @@ dsh plugin --profile web add dsh-jev-tools-continued
 **没配 key 时插件完全惰性**：正常挂载、所有能力都不生效、**不发任何网络请求**。三种方式任选一种，都不用重启：
 
 1. **已在用 Jev 的人零配置**——插件读的就是官方 SDK 的 `TYPESAFE_API_KEY`。
-2. **设置 → 插件 → `dsh-jev-tools`** 粘贴保存；密钥经 DSH 凭据域写入，不会回显。
+2. **设置 → 插件 → `dsh-jev-tools-continued`** 粘贴保存；密钥经 DSH 凭据域写入，不会回显。
 3. **环境变量或 `.env`**——解析顺序：进程环境 > project-env > user-env > `.env` > 托管存储。
 
 key 在 <https://console.typesafe.ai/keys> 申请。
