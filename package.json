@@ -163,5 +163,9 @@
   "bugs": {
     "url": "https://github.com/ACGNnsj/dsh-jev-tools-continued/issues"
   },
-  "homepage": "https://github.com/ACGNnsj/dsh-jev-tools-continued#readme"
+  "homepage": "https://github.com/ACGNnsj/dsh-jev-tools-continued#readme",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
 }
